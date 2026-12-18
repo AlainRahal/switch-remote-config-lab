@@ -1,0 +1,23 @@
+{
+  "name": "switch-remote-config-lab",
+  "version": "1.0.0",
+  "description": "Open-source sample starter for remote/LAN switch configuration templating, dry-run diff verification, and safe rollback plan generation (Cisco IOS-XE & ArubaOS-CX).",
+  "type": "module",
+  "main": "src/switchctl.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "networking",
+    "cisco",
+    "aruba",
+    "switch-automation",
+    "netdevops",
+    "open-source-sample"
+  ],
+  "author": "Alain Rahal",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
