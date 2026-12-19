@@ -54,3 +54,59 @@ export function planSwitchControlSession({ scope = 'lan', transport = 'sshv2', o
     rollbackCommand: dryRun ? 'configure replace flash:pre-change.cfg force (simulated dry-run)' : 'configure confirm / reload in 5'
   };
 }
+
+/**
+ * Returns vendor-specific syntax and rollback primitives differentiating Cisco IOS-XE from ArubaOS-CX.
+ * @param {'cisco'|'aruba'} vendor
+ */
+export function getVendorSyntaxProfile(vendor = 'cisco') {
+  const clean = String(vendor).toLowerCase();
+  if (clean === 'cisco') {
+    return {
+      vendor: 'cisco-ios-xe',
+      accessVlanCmd: 'switchport access vlan',
+      trunkAllowedCmd: 'switchport trunk allowed vlan',
+      bpduGuardCmd: 'spanning-tree bpduguard enable',
+      rollbackCmd: 'configure replace flash:pre-change.cfg force',
+      sshEnforceCmd: 'ip ssh version 2'
+    };
+  }
+  if (clean === 'aruba') {
+    return {
+      vendor: 'aruba-os-cx',
+      accessVlanCmd: 'vlan access',
+      trunkAllowedCmd: 'vlan trunk allowed',
+      bpduGuardCmd: 'spanning-tree bpdu-guard',
+      rollbackCmd: 'checkpoint rollback pre-change',
+      sshEnforceCmd: 'ssh server vrf mgmt'
+    };
+  }
+  throw new RangeError('vendor must be cisco or aruba');
+}
+
+/**
+ * Verifies parity between paired Cisco IOS-XE and ArubaOS-CX port configurations.
+ * Catches VLAN drift or missing BPDU Guard on access ports before staged cutover.
+ */
+export function validateVendorParity({ ciscoConfig = '', arubaConfig = '', expectedVlan, mode = 'access' } = {}) {
+  const issues = [];
+  const vlanRe = new RegExp(`\\b${expectedVlan}\\b`);
+
+  if (!vlanRe.test(ciscoConfig)) issues.push(`Cisco IOS-XE config missing expected VLAN ${expectedVlan}.`);
+  if (!vlanRe.test(arubaConfig)) issues.push(`ArubaOS-CX config missing expected VLAN ${expectedVlan}.`);
+
+  if (mode === 'trunk') {
+    if (!/switchport\s+trunk\s+allowed\s+vlan/i.test(ciscoConfig)) issues.push('Cisco IOS-XE trunk missing allowed VLAN directive.');
+    if (!/vlan\s+trunk\s+allowed/i.test(arubaConfig)) issues.push('ArubaOS-CX trunk missing allowed VLAN directive.');
+  } else {
+    if (!/bpduguard\s+enable/i.test(ciscoConfig)) issues.push('Cisco IOS-XE access port missing bpduguard enable.');
+    if (!/bpdu-guard/i.test(arubaConfig)) issues.push('ArubaOS-CX access port missing spanning-tree bpdu-guard.');
+  }
+
+  return {
+    aligned: issues.length === 0,
+    expectedVlan,
+    mode,
+    issues
+  };
+}
