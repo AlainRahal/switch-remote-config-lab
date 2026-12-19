@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPortConfig, planSwitchControlSession } from '../src/switchctl.js';
+import {
+  buildPortConfig,
+  getVendorSyntaxProfile,
+  planSwitchControlSession,
+  validateVendorParity
+} from '../src/switchctl.js';
 
 test('buildPortConfig generates hardened Cisco & Aruba switch port blocks', () => {
   const cisco = buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/12', vlan: 40, mode: 'access' });
@@ -19,4 +24,23 @@ test('planSwitchControlSession blocks cleartext transport and missing remote OOB
 
   const ok = planSwitchControlSession({ scope: 'remote', transport: 'sshv2', outOfBandFallback: true });
   assert.equal(ok.approved, true);
+});
+
+test('getVendorSyntaxProfile distinguishes Cisco IOS-XE and ArubaOS-CX rollback & syntax primitives', () => {
+  const cisco = getVendorSyntaxProfile('cisco');
+  const aruba = getVendorSyntaxProfile('aruba');
+  assert.notEqual(cisco.rollbackCmd, aruba.rollbackCmd);
+  assert.match(cisco.rollbackCmd, /configure replace/);
+  assert.match(aruba.rollbackCmd, /checkpoint rollback/);
+});
+
+test('validateVendorParity detects VLAN drift and missing BPDU Guard across vendors', () => {
+  const cisco = buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/5', vlan: 30, mode: 'access' });
+  const aruba = buildPortConfig({ vendor: 'aruba', iface: '1/1/5', vlan: 30, mode: 'access' });
+  assert.equal(validateVendorParity({ ciscoConfig: cisco, arubaConfig: aruba, expectedVlan: 30, mode: 'access' }).aligned, true);
+
+  const driftedAruba = buildPortConfig({ vendor: 'aruba', iface: '1/1/5', vlan: 99, mode: 'access', bpduGuard: false });
+  const res = validateVendorParity({ ciscoConfig: cisco, arubaConfig: driftedAruba, expectedVlan: 30, mode: 'access' });
+  assert.equal(res.aligned, false);
+  assert.equal(res.issues.length, 2);
 });
