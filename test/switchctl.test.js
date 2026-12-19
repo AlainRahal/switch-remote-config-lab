@@ -44,3 +44,18 @@ test('validateVendorParity detects VLAN drift and missing BPDU Guard across vend
   assert.equal(res.aligned, false);
   assert.equal(res.issues.length, 2);
 });
+
+
+test('planSwitchControlSession enforces dry-run rollback commands and buildPortConfig validates VLAN bounds', () => {
+  const dry = planSwitchControlSession({ scope: 'lan', transport: 'sshv2', dryRun: true });
+  assert.equal(dry.dryRun, true);
+  assert.match(dry.rollbackCommand, /simulated dry-run/);
+
+  const live = planSwitchControlSession({ scope: 'remote', transport: 'sshv2', outOfBandFallback: true, dryRun: false });
+  assert.equal(live.dryRun, false);
+  assert.match(live.rollbackCommand, /reload in 5/);
+
+  assert.throws(() => buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/1', vlan: 1 }), RangeError);
+  assert.throws(() => buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/1', vlan: 4095 }), RangeError);
+  assert.throws(() => buildPortConfig({ vendor: 'unknown', iface: 'Gi1/0/1', vlan: 10 }), RangeError);
+});
