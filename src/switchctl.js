@@ -110,3 +110,20 @@ export function validateVendorParity({ ciscoConfig = '', arubaConfig = '', expec
     issues
   };
 }
+
+
+/**
+ * Compares two allowed-VLAN arrays (e.g., Cisco IOS-XE vs. ArubaOS-CX trunk uplinks)
+ * and reports exact missing VLANs on each side.
+ */
+export function diffAllowedVlans(ciscoVlans = [], arubaVlans = []) {
+  const ciscoSet = new Set(ciscoVlans.map(Number).filter((v) => Number.isInteger(v) && v >= 1 && v <= 4094));
+  const arubaSet = new Set(arubaVlans.map(Number).filter((v) => Number.isInteger(v) && v >= 1 && v <= 4094));
+  const missingOnAruba = [...ciscoSet].filter((v) => !arubaSet.has(v)).sort((a, b) => a - b);
+  const missingOnCisco = [...arubaSet].filter((v) => !ciscoSet.has(v)).sort((a, b) => a - b);
+  return {
+    inSync: missingOnAruba.length === 0 && missingOnCisco.length === 0,
+    missingOnAruba,
+    missingOnCisco
+  };
+}
