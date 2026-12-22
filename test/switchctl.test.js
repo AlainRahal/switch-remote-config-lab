@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   buildPortConfig,
   diffAllowedVlans,
@@ -70,6 +73,16 @@ test('diffAllowedVlans detects asymmetric trunk VLAN lists across Cisco and Arub
   });
 
   assert.deepEqual(diffAllowedVlans([10, 20, 30], [10, 30, 40]), {
+    inSync: false,
+    missingOnAruba: [20],
+    missingOnCisco: [40]
+  });
+});
+
+test('CLI diff subcommand compares comma-separated trunk VLAN lists', () => {
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.js');
+  const out = execFileSync(process.execPath, [cliPath, 'diff', '10,20,30', '10,30,40'], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(out), {
     inSync: false,
     missingOnAruba: [20],
     missingOnCisco: [40]
