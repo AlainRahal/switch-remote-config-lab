@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPortConfig,
+  diffAllowedVlans,
   getVendorSyntaxProfile,
   planSwitchControlSession,
   validateVendorParity
@@ -58,4 +59,19 @@ test('planSwitchControlSession enforces dry-run rollback commands and buildPortC
   assert.throws(() => buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/1', vlan: 1 }), RangeError);
   assert.throws(() => buildPortConfig({ vendor: 'cisco', iface: 'Gi1/0/1', vlan: 4095 }), RangeError);
   assert.throws(() => buildPortConfig({ vendor: 'unknown', iface: 'Gi1/0/1', vlan: 10 }), RangeError);
+});
+
+
+test('diffAllowedVlans detects asymmetric trunk VLAN lists across Cisco and Aruba', () => {
+  assert.deepEqual(diffAllowedVlans([10, 20, 30], [10, 20, 30]), {
+    inSync: true,
+    missingOnAruba: [],
+    missingOnCisco: []
+  });
+
+  assert.deepEqual(diffAllowedVlans([10, 20, 30], [10, 30, 40]), {
+    inSync: false,
+    missingOnAruba: [20],
+    missingOnCisco: [40]
+  });
 });
